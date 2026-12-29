@@ -429,7 +429,12 @@ export function analyze(meta) {
   }
   const parameters = String(meta.parameters || '');
   if (parameters) {
-    const grab = (re, list, fn = (x) => x) => { const m = parameters.match(re); if (m) list.push(fn(m[1])); };
+    // A1111 starts the settings block on a new line. Ignore field-like text in
+    // the prompt, but keep the original fallback for inline parameters.
+    const lines = parameters.split(/\r\n?|\n/);
+    const start = lines.findLastIndex((line) => /^\s*Steps:\s*\d+\s*(?:,|$)/i.test(line));
+    const settings = start < 0 ? parameters : lines.slice(start).join('\n');
+    const grab = (re, list, fn = (x) => x) => { const m = settings.match(re); if (m) list.push(fn(m[1])); };
     grab(/(?:^|,)\s*Model:\s*([^,\n]+)/i, modelNames, normalizeName);
     grab(/(?:^|,)\s*Seed:\s*([^,\n]+)/i, seeds);
     grab(/(?:^|,)\s*Steps:\s*([^,\n]+)/i, steps);

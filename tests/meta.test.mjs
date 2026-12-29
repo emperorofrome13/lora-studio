@@ -41,6 +41,34 @@ test('A1111 parameters: prompt, negative and settings', async () => {
   assert.equal(a.model, 'dreamshaper_8');
   assert.deepEqual(a.loras, [{ name: 'hatStyle', model: '0.7', clip: null }]);
   assert.equal(a.stats.seed, '1234');
+  assert.equal(a.stats.steps, '20');
+});
+
+test('A1111 step counts stay distinct with and without a negative prompt', () => {
+  for (const newline of ['\n', '\r\n']) {
+    for (const negative of ['', 'Negative prompt: blur' + newline]) {
+      const stats = [20, 40].map((steps) => analyze({
+        parameters: `kite${newline}${negative}Steps: ${steps}, Sampler: Euler a, CFG scale: 7, Seed: 777`,
+      }).stats);
+      assert.deepEqual(stats.map((s) => s.steps), ['20', '40']);
+      assert.deepEqual(stats.map((s) => s.seed), ['777', '777']);
+    }
+  }
+});
+
+test('A1111 settings take precedence over field names in the prompt', () => {
+  const parameters = 'poster, Steps: 99, Seed: 123\nNegative prompt: blur, Model: test\nSteps: 24, Seed: 777, Model: ink';
+  const a = analyze({ parameters });
+  assert.equal(a.stats.steps, '24');
+  assert.equal(a.stats.seed, '777');
+  assert.equal(a.model, 'ink');
+  assert.equal(extractPrompt([{ key: 'parameters', value: parameters }]), 'poster, Steps: 99, Seed: 123');
+});
+
+test('settings-only and comma-delimited step counts still work', () => {
+  assert.equal(analyze({ parameters: 'Steps: 20, Seed: 7' }).stats.steps, '20');
+  assert.equal(analyze({ parameters: 'Sampler: Euler, Steps: 40' }).stats.steps, '40');
+  assert.equal(analyze({ parameters: 'kite\nSteps: 24,\nSeed: 777' }).stats.seed, '777');
 });
 
 test('ComfyUI graph: follows sampler links through a string node', async () => {
@@ -75,6 +103,7 @@ test('JPEG EXIF UserComment (A1111 style) is read', async () => {
   assert.equal(meta.format, 'jpeg');
   assert.equal(extractPrompt(meta.fields), 'portrait of an old sailor');
   assert.equal(analyze(fieldsToMap(meta.fields)).stats.seed, '9');
+  assert.equal(analyze(fieldsToMap(meta.fields)).stats.steps, '25');
 });
 
 test('no metadata gives no prompt', async () => {
